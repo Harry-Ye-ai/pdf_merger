@@ -21,7 +21,7 @@ from pathlib import Path
 import tkinter as tk
 from tkinter import filedialog, messagebox
 from PyPDF2 import PdfMerger
-
+from tkinterdnd2 import DND_FILES, TkinterDnD
 
 class PDFMergerApp:
     def __init__(self, root: tk.Tk):
@@ -66,6 +66,10 @@ class PDFMergerApp:
         )
         self.listbox.pack(fill="both", expand=True)
         scrollbar.config(command=self.listbox.yview)
+
+        # 启用拖拽
+        self.listbox.drop_target_register(DND_FILES)
+        self.listbox.dnd_bind("<<Drop>>", self.drop_files)
 
         button_frame = tk.Frame(main_frame)
         button_frame.pack(side="right", fill="y", padx=(10, 0))
@@ -118,8 +122,28 @@ class PDFMergerApp:
 
     def refresh_listbox(self) -> None:
         self.listbox.delete(0, tk.END)
+
+        if not self.pdf_files:
+            self.listbox.insert(tk.END, "把 PDF 文件拖到这里")
+            self.listbox.itemconfig(0, fg="gray")
+            return
+
         for i, file_path in enumerate(self.pdf_files, start=1):
             self.listbox.insert(tk.END, f"{i}. {Path(file_path).name}")
+
+    def add_pdf_file(self, file_path):
+        path = Path(file_path)
+
+        if not path.exists():
+            return
+
+        if path.suffix.lower() != ".pdf":
+            return
+
+        full_path = str(path.resolve())
+
+        if full_path not in self.pdf_files:
+            self.pdf_files.append(full_path)
 
     def add_files(self) -> None:
         files = filedialog.askopenfilenames(
@@ -135,7 +159,17 @@ class PDFMergerApp:
 
         self.refresh_listbox()
 
+    def drop_files(self, event):
+        dropped_files = self.root.tk.splitlist(event.data)
+
+        for file_path in dropped_files:
+            self.add_pdf_file(file_path)
+
+        self.refresh_listbox()
+
     def remove_selected(self) -> None:
+        if not self.pdf_files:
+            return
         selected_indices = list(self.listbox.curselection())
         if not selected_indices:
             messagebox.showwarning("提示", "请先选择要删除的文件。")
@@ -217,8 +251,9 @@ class PDFMergerApp:
 
 
 def main() -> None:
-    root = tk.Tk()
+    root = TkinterDnD.Tk()
     app = PDFMergerApp(root)
+    app.refresh_listbox()
     root.mainloop()
 
 
